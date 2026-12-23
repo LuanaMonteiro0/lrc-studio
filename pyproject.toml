@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lrc-studio"
+version = "1.0.0"
+description = "Aplicativo desktop local para criar arquivos .lrc simples ou sincronizados."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.12,<7",
+]
+
+[project.gui-scripts]
+lrc-studio = "lrcstudio.app:main"
+
+[tool.setuptools.packages.find]
+include = ["lrcstudio*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
