@@ -43,7 +43,7 @@ class AudioCard(QFrame):
         text_column.setSpacing(1)
         self._name = ElidedLabel("Nenhum áudio selecionado", parent=self)
         self._name.setObjectName("audioName")
-        self._meta = QLabel("Arraste para cá · MP3, FLAC, WAV…", self)
+        self._meta = QLabel("Arraste para cá · MP3, FLAC, M4A, MP4…", self)
         self._meta.setObjectName("audioMeta")
         self._meta.setWordWrap(True)
         text_column.addWidget(self._name)
@@ -51,7 +51,7 @@ class AudioCard(QFrame):
         layout.addLayout(text_column, 1)
 
         self._choose = make_button("Escolher", "secondary", "folder", icon_size=15, parent=self)
-        self._choose.setToolTip("Escolher um arquivo de áudio (MP3, FLAC, WAV, OGG, M4A…)")
+        self._choose.setToolTip("Escolher um arquivo de áudio ou vídeo com áudio (MP3, FLAC, WAV, OGG, M4A, MP4…)")
         self._choose.setAccessibleName("Escolher arquivo de áudio")
         self._choose.clicked.connect(self.chooseRequested.emit)
         layout.addWidget(self._choose, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -76,7 +76,7 @@ class AudioCard(QFrame):
         set_dynamic_property(self, "dragging", False)
         self._icon.setPixmap(pixmap("music", ACCENT, 19))
         self._name.set_full_text("Nenhum áudio selecionado")
-        self._meta.setText("Arraste para cá · MP3, FLAC, WAV…")
+        self._meta.setText("Arraste para cá · MP3, FLAC, M4A, MP4…")
         self._choose.setText("Escolher")
 
     def set_empty(self) -> None:

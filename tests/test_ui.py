@@ -607,6 +607,7 @@ def test_audio_validation_and_loading(window, app, dialog, tmp_path):
     pump(app)
     assert len(dialog.open_calls) == 1
     assert "*.mp3" in dialog.open_calls[0][3] and "*.flac" in dialog.open_calls[0][3]
+    assert "*.mp4" in dialog.open_calls[0][3]
     assert window._audio_path == str(audio.resolve())
     assert window._player.loaded == [str(audio.resolve())]
     assert window._audio_card.state() == "loaded"
@@ -1262,9 +1263,28 @@ def test_keyboard_shortcuts_do_not_fire_while_typing(window, app, tmp_path, monk
     assert window._session.times == ()
 
 
+def test_mp4_audio_is_accepted_and_loaded_like_other_audio(window, app, tmp_path):
+    window._lyrics_edit.setPlainText("Primeira\nSegunda")
+    window._mode_switch._buttons["synced"].click()
+    pump(app)
+
+    video = make_audio(tmp_path, "Clipe da Música.MP4", b"fake mp4 container")
+    window._load_audio(str(video))
+    pump(app)
+
+    assert window._audio_path == str(video.resolve())
+    assert window._player.loaded == [str(video.resolve())]
+    assert window._audio_card.state() == "loaded"
+    assert window._audio_card._name.full_text() == "Clipe da Música.MP4"
+    assert window._audio_card._meta.text().startswith("MP4")
+    assert window._play_btn.isEnabled()
+    assert window._mark_btn.isEnabled()
+
+
 def test_drop_helper_accepts_only_supported_audio_files(tmp_path):
     audio = make_audio(tmp_path, "song.mp3")
     flac = make_audio(tmp_path, "song.flac")
+    mp4 = make_audio(tmp_path, "clip.mp4")
     text = tmp_path / "letra.txt"
     text.write_text("x", encoding="utf-8")
 
@@ -1275,6 +1295,10 @@ def test_drop_helper_accepts_only_supported_audio_files(tmp_path):
     mime2 = QMimeData()
     mime2.setUrls([QUrl.fromLocalFile(str(flac))])
     assert MainWindow._drop_audio_path(mime2) == str(flac)
+
+    mime_mp4 = QMimeData()
+    mime_mp4.setUrls([QUrl.fromLocalFile(str(mp4))])
+    assert MainWindow._drop_audio_path(mime_mp4) == str(mp4)
 
     mime3 = QMimeData()
     mime3.setUrls([QUrl.fromLocalFile(str(text))])

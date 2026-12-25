@@ -13,6 +13,7 @@ SUPPORTED_AUDIO_EXTENSIONS: tuple[str, ...] = (
     ".wav",
     ".ogg",
     ".m4a",
+    ".mp4",
     ".aac",
     ".opus",
     ".wma",

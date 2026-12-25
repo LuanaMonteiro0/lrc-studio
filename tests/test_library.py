@@ -157,6 +157,13 @@ def test_guess_audio_prefers_exact_stem_case(tmp_path):
     assert guess_audio_name(lrc, (".mp3", ".wav")) == "Song.mp3"
 
 
+def test_guess_audio_name_finds_mp4_with_audio_track(tmp_path):
+    lrc = tmp_path / "Clipe.lrc"
+    lrc.write_text("[00:01.00]Oi\n", encoding="utf-8")
+    (tmp_path / "Clipe.MP4").write_bytes(b"fake mp4")
+    assert guess_audio_name(lrc) == "Clipe.MP4"
+
+
 # ---------------------------------------------------------------------------
 # Tags
 # ---------------------------------------------------------------------------

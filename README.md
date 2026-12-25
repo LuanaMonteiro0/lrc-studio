@@ -160,7 +160,7 @@ Os atalhos valem quando o foco **não** está em um campo de texto:
 
 ### Formatos de áudio aceitos
 
-`MP3`, `FLAC`, `WAV`, `OGG`, `M4A`, `AAC`, `OPUS` e `WMA`. A reprodução usa o QtMultimedia (backend FFmpeg incluído no PySide6); MP3, FLAC, WAV, OGG e M4A foram testados com áudio real.
+`MP3`, `FLAC`, `WAV`, `OGG`, `M4A`, `MP4`, `AAC`, `OPUS` e `WMA`. A reprodução usa o QtMultimedia (backend FFmpeg incluído no PySide6); MP3, FLAC, WAV, OGG e M4A foram testados com áudio real. Em arquivos `MP4`, o app usa a faixa de áudio do vídeo (o vídeo em si não é exibido), então também é possível sincronizar letras com clipes ou vídeos MP4.
 
 ## Sobre o arquivo `.lrc`
 
@@ -173,7 +173,7 @@ Os atalhos valem quando o foco **não** está em um campo de texto:
 
 ## Testes
 
-O projeto tem 143 testes automatizados (núcleo, gravação de arquivos, Biblioteca, edição de `.lrc` e interface com player simulado):
+O projeto tem 145 testes automatizados (núcleo, gravação de arquivos, Biblioteca, edição de `.lrc` e interface com player simulado):
 
 ```powershell
 cd lrc-studio
