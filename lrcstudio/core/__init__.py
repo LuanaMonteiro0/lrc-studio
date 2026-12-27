@@ -1,5 +1,22 @@
 """Pure-Python LRC core: no Qt imports live here."""
 
+from .appearance import (
+    APPEARANCE_PRESETS,
+    COLOR_FIELDS,
+    DEFAULT_APPEARANCE,
+    EDITOR_COLOR_FIELDS,
+    FONT_LIMITS,
+    PREVIEW_COLOR_FIELDS,
+    PRESET_LABELS,
+    READER_COLOR_FIELDS,
+    UI_COLOR_FIELDS,
+    AppearanceSettings,
+    contrast_ink,
+    is_light_color,
+    mix_color,
+    normalize_hex_color,
+    relative_luminance,
+)
 from .files import save_lrc
 from .library import (
     DEFAULT_AUDIO_EXTENSIONS,
@@ -28,7 +45,22 @@ from .lyrics import (
 from .sync import InvalidTimeOrderError, SyncError, SyncSession
 
 __all__ = [
+    "APPEARANCE_PRESETS",
+    "COLOR_FIELDS",
+    "DEFAULT_APPEARANCE",
     "DEFAULT_AUDIO_EXTENSIONS",
+    "EDITOR_COLOR_FIELDS",
+    "FONT_LIMITS",
+    "PREVIEW_COLOR_FIELDS",
+    "PRESET_LABELS",
+    "READER_COLOR_FIELDS",
+    "UI_COLOR_FIELDS",
+    "AppearanceSettings",
+    "contrast_ink",
+    "is_light_color",
+    "mix_color",
+    "normalize_hex_color",
+    "relative_luminance",
     "InvalidTimeOrderError",
     "Library",
     "LibraryEntry",

@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import (
+    AppearanceSettings,
     Library,
     SyncError,
     SyncSession,
@@ -54,6 +55,7 @@ from ..core import (
     title_for_tag,
 )
 from . import theme
+from .appearance_dialog import AppearanceDialog
 from .audio import (
     AUDIO_FILE_FILTER,
     SUPPORTED_AUDIO_EXTENSIONS,
@@ -61,10 +63,10 @@ from .audio import (
     is_supported_audio,
 )
 from .audio_card import AudioCard
-from .icons import icon, pixmap
+from .icons import icon
 from .library_page import LibraryPage
 from .logo import LogoMark, make_app_icon
-from .theme import ACCENT, ACCENT_INK, MINT, repolish
+from .theme import apply_theme, repolish
 from .verse_list import VerseList
 from .widgets import (
     ClickableLabel,
@@ -75,14 +77,17 @@ from .widgets import (
     make_button,
     make_key_hint,
     make_round_button,
+    refresh_icons,
+    refresh_pixmaps,
+    set_button_icon,
     set_dynamic_property,
+    set_label_pixmap,
 )
 
 MODE_UNSYNCED = "unsynced"
 MODE_SYNCED = "synced"
 PAGE_STUDIO = "studio"
 PAGE_LIBRARY = "library"
-_SECONDARY_ICON_COLOR = "#E4ECFA"
 SPEED_OPTIONS: tuple[tuple[str, float], ...] = (
     ("0,75x", 0.75),
     ("1,0x", 1.0),
@@ -92,8 +97,6 @@ SPEED_OPTIONS: tuple[tuple[str, float], ...] = (
 DEFAULT_SPEED_INDEX = 1
 
 _TEXT_INPUT_TYPES = (QLineEdit, QPlainTextEdit, QTextEdit, QAbstractSpinBox)
-_PLAYER_FOCUSED_COLOR = ACCENT_INK
-_PLAYER_DISABLED_COLOR = "#5B5448"
 
 
 class MainWindow(QMainWindow):
@@ -135,6 +138,15 @@ class MainWindow(QMainWindow):
         self._last_dir = self._setting_str("last_dir")
         self._audio_dir = self._setting_str("last_audio_dir")
 
+        # Appearance: load and apply before building widgets so icons and metrics
+        # are created with the saved palette and font sizes.
+        self._appearance = AppearanceSettings.from_json(
+            self._settings.value("appearance/settings", "")
+        )
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            apply_theme(app, self._appearance)
+
         # Library: load persisted paths and drop any file that no longer exists.
         self._library = Library.from_json(self._setting_str("library/entries"))
         self._missing_on_start = self._library.prune_missing()
@@ -151,12 +163,12 @@ class MainWindow(QMainWindow):
         self._mode_switch.set_mode(MODE_UNSYNCED)
         self._refresh_preview()
         self._refresh_sync_controls()
+        self._apply_appearance_metrics()
 
         if self._missing_on_start:
             missing = list(self._missing_on_start)
             QTimer.singleShot(0, lambda: self._notify_missing_files(missing))
 
-        app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
         self._title_edit.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -234,6 +246,14 @@ class MainWindow(QMainWindow):
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(8)
         right_layout.addStretch(1)
+        self._appearance_btn = make_button(
+            "Aparência", "ghost", "palette", icon_size=16, parent=right
+        )
+        self._appearance_btn.setToolTip(
+            "Personalizar tamanhos de fonte e cores da interface, das letras e do leitor"
+        )
+        self._appearance_btn.setAccessibleName("Abrir configurações de aparência")
+        right_layout.addWidget(self._appearance_btn)
         self._library_btn = make_button(
             "Ir para biblioteca", "secondary", "library", icon_size=16, parent=right
         )
@@ -310,7 +330,8 @@ class MainWindow(QMainWindow):
         self._title_edit.setProperty("invalid", False)
         self._title_edit.setProperty("autoTitle", False)
         self._title_auto_action = self._title_edit.addAction(
-            icon("music", ACCENT, 14), QLineEdit.ActionPosition.LeadingPosition
+            icon("music", theme.tone_color("accent"), 14),
+            QLineEdit.ActionPosition.LeadingPosition,
         )
         self._title_auto_action.setVisible(False)
         layout.addWidget(self._title_edit)
@@ -337,6 +358,7 @@ class MainWindow(QMainWindow):
         layout.addSpacing(6)
 
         self._lyrics_edit = QPlainTextEdit(card)
+        self._lyrics_edit.setObjectName("lyricsEditor")
         self._lyrics_edit.setPlaceholderText(
             "Cole ou digite a letra aqui...\n\nUma linha por verso. As linhas em branco são ignoradas."
         )
@@ -398,7 +420,7 @@ class MainWindow(QMainWindow):
         file_icon = QLabel(pill)
         file_icon.setFixedSize(16, 16)
         file_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        file_icon.setPixmap(pixmap("file", ACCENT, 14))
+        set_label_pixmap(file_icon, "file", "accent", 14)
         pill_layout.addWidget(file_icon)
         self._filename_label = QLabel(pill)
         self._filename_label.setObjectName("fileNameText")
@@ -498,7 +520,8 @@ class MainWindow(QMainWindow):
         self._play_btn = QPushButton(player_box)
         self._play_btn.setObjectName("playButton")
         self._play_btn.setFixedSize(54, 54)
-        self._play_btn.setIcon(icon("play", _PLAYER_DISABLED_COLOR, 22))
+        palette = theme.active_palette()
+        self._play_btn.setIcon(icon("play", palette.disabled_text, 22))
         self._play_btn.setIconSize(QSize(22, 22))
         self._play_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._play_btn.setToolTip("Tocar (P)")
@@ -627,6 +650,7 @@ class MainWindow(QMainWindow):
         self._copy_btn.clicked.connect(self._copy_preview)
         self._audio_card.chooseRequested.connect(self._choose_audio)
 
+        self._appearance_btn.clicked.connect(self._open_appearance_dialog)
         self._library_btn.clicked.connect(self._toggle_library_page)
         self._library_page.addRequested.connect(self._add_other_lrcs)
         self._library_page.editRequested.connect(self._edit_library_file)
@@ -683,6 +707,74 @@ class MainWindow(QMainWindow):
         return self._fallback_dir()
 
     # ------------------------------------------------------------------
+    # Appearance and accessibility
+    # ------------------------------------------------------------------
+    def appearance(self) -> AppearanceSettings:
+        return self._appearance
+
+    def apply_appearance(
+        self, appearance: AppearanceSettings, *, persist: bool = True
+    ) -> None:
+        """Apply and optionally persist a complete appearance configuration."""
+        self._set_appearance(appearance, persist=persist)
+
+    def _set_appearance(
+        self, appearance: AppearanceSettings, *, persist: bool
+    ) -> None:
+        self._appearance = appearance
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            apply_theme(app, appearance)
+        if persist:
+            self._settings.setValue("appearance/settings", appearance.to_json())
+            self._settings.sync()
+        self._apply_appearance_metrics()
+
+    def _apply_appearance_metrics(self) -> None:
+        settings = self._appearance
+        scale = settings.ui_font_size / 13.0
+        self._current_time.setFixedWidth(max(70, round(70 * scale)))
+        self._total_time.setMinimumWidth(max(44, round(44 * scale)))
+        self._speed_combo.setFixedWidth(max(84, round(84 * scale)))
+        self._mark_btn.setFixedHeight(max(46, round(46 * scale)))
+        play_size = theme.play_button_size(settings)
+        self._play_btn.setFixedSize(play_size, play_size)
+
+        self._verse_list.apply_appearance(settings)
+        self._library_page.apply_appearance()
+        refresh_icons(self)
+        refresh_pixmaps(self)
+        for toggle in self.findChildren(ToggleSwitch):
+            toggle.update()
+
+        title_icon_size = max(14, round(14 * min(scale, 1.6)))
+        self._title_auto_action.setIcon(
+            icon("music", theme.tone_color("accent"), title_icon_size)
+        )
+        self._refresh_play_button()
+
+    def _open_appearance_dialog(self) -> None:
+        original = self._appearance
+        dialog = AppearanceDialog(original, self)
+        dialog.previewRequested.connect(
+            lambda settings: self._set_appearance(settings, persist=False)
+        )
+        dialog.rejected.connect(
+            lambda: self._set_appearance(original, persist=False)
+        )
+
+        def commit() -> None:
+            self._set_appearance(dialog.appearance(), persist=True)
+            if not self._shutting_down:
+                self._toast.show_message(
+                    "Aparência atualizada e salva.", "success", timeout_ms=3200
+                )
+
+        dialog.accepted.connect(commit)
+        dialog.exec()
+        dialog.deleteLater()
+
+    # ------------------------------------------------------------------
     # Library navigation and persistence
     # ------------------------------------------------------------------
     def current_page(self) -> str:
@@ -710,7 +802,7 @@ class MainWindow(QMainWindow):
         self._mode_switch.setVisible(False)
         self._save_button.setVisible(False)
         self._library_btn.setText("Ir para estúdio")
-        self._library_btn.setIcon(icon("studio", _SECONDARY_ICON_COLOR, 16))
+        set_button_icon(self._library_btn, "studio", "secondary", base_size=16)
         self._library_btn.setToolTip("Voltar ao Estúdio para criar ou sincronizar letras")
         self._library_btn.setAccessibleName("Ir para estúdio")
 
@@ -725,7 +817,7 @@ class MainWindow(QMainWindow):
         self._mode_switch.setVisible(True)
         self._save_button.setVisible(True)
         self._library_btn.setText("Ir para biblioteca")
-        self._library_btn.setIcon(icon("library", _SECONDARY_ICON_COLOR, 16))
+        set_button_icon(self._library_btn, "library", "secondary", base_size=16)
         self._library_btn.setToolTip("Abrir a biblioteca de arquivos .lrc salvos")
         self._library_btn.setAccessibleName("Ir para biblioteca")
         if self._mode == MODE_SYNCED:
@@ -1186,8 +1278,9 @@ class MainWindow(QMainWindow):
 
         filename = filename_for_title(title)
         self._filename_label.ensurePolished()
+        elide_width = round(330 * min(theme.active_palette().ui_scale, 1.7))
         shown_name = self._filename_label.fontMetrics().elidedText(
-            filename, Qt.TextElideMode.ElideMiddle, 330
+            filename, Qt.TextElideMode.ElideMiddle, elide_width
         )
         self._filename_label.setText(shown_name)
         self._filename_label.setToolTip(filename)
@@ -1432,8 +1525,11 @@ class MainWindow(QMainWindow):
 
     def _refresh_play_button(self) -> None:
         playing = self._audio_ok and self._player.is_playing()
-        color = _PLAYER_FOCUSED_COLOR if self._audio_ok else _PLAYER_DISABLED_COLOR
-        self._play_btn.setIcon(icon("pause" if playing else "play", color, 22))
+        palette = theme.active_palette()
+        color = palette.accent_ink if self._audio_ok else palette.disabled_text
+        size = max(22, round(22 * min(palette.ui_scale, 1.5)))
+        self._play_btn.setIcon(icon("pause" if playing else "play", color, size))
+        self._play_btn.setIconSize(QSize(size, size))
         if not self._audio_ok:
             tooltip = "Escolha um áudio para tocar"
         elif playing:
@@ -1793,14 +1889,14 @@ class MainWindow(QMainWindow):
         self._copy_token += 1
         token = self._copy_token
         self._copy_btn.setText("Copiado!")
-        self._copy_btn.setIcon(icon("check", MINT, 14))
+        set_button_icon(self._copy_btn, "check", "success", base_size=14)
         QTimer.singleShot(1800, lambda: self._restore_copy_button(token))
 
     def _restore_copy_button(self, token: int) -> None:
         if token != self._copy_token or self._shutting_down:
             return
         self._copy_btn.setText("Copiar")
-        self._copy_btn.setIcon(icon("copy", theme.TEXT_SOFT, 14))
+        set_button_icon(self._copy_btn, "copy", "ghost", base_size=14)
 
     # ------------------------------------------------------------------
     # Saving

@@ -5,8 +5,10 @@ from __future__ import annotations
 import sys
 from collections.abc import Sequence
 
+from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
+from .core import AppearanceSettings
 from .ui.logo import make_app_icon
 from .ui.main_window import MainWindow
 from .ui.theme import apply_theme
@@ -35,7 +37,9 @@ def create_app(argv: Sequence[str] | None = None) -> QApplication:
         app.setOrganizationDomain("lrcstudio.local")
         app.setApplicationName("LRC Studio")
         app.setApplicationDisplayName("LRC Studio")
-        apply_theme(app)
+        stored = QSettings("LRC Studio", "LRC Studio").value("appearance/settings", "")
+        appearance = AppearanceSettings.from_json(stored)
+        apply_theme(app, appearance)
         app.setWindowIcon(make_app_icon())
     return app
 

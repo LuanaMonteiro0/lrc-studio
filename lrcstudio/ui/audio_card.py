@@ -9,9 +9,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..core import format_clock
 from .audio import audio_format_label, format_file_size
-from .icons import pixmap
-from .theme import ACCENT, DANGER
-from .widgets import ElidedLabel, make_button, set_dynamic_property
+from .widgets import ElidedLabel, make_button, set_dynamic_property, set_label_pixmap
 
 
 class AudioCard(QFrame):
@@ -74,7 +72,7 @@ class AudioCard(QFrame):
         self._duration_ms = 0
         set_dynamic_property(self, "state", "empty")
         set_dynamic_property(self, "dragging", False)
-        self._icon.setPixmap(pixmap("music", ACCENT, 19))
+        set_label_pixmap(self._icon, "music", "accent", 19)
         self._name.set_full_text("Nenhum áudio selecionado")
         self._meta.setText("Arraste para cá · MP3, FLAC, M4A, MP4…")
         self._choose.setText("Escolher")
@@ -89,7 +87,7 @@ class AudioCard(QFrame):
         self._duration_ms = max(0, int(duration_ms))
         set_dynamic_property(self, "state", "loaded")
         set_dynamic_property(self, "dragging", False)
-        self._icon.setPixmap(pixmap("music", ACCENT, 19))
+        set_label_pixmap(self._icon, "music", "accent", 19)
         self._name.set_full_text(source.name)
         self._meta.setText(self._describe_meta())
         self._choose.setText("Trocar")
@@ -101,7 +99,7 @@ class AudioCard(QFrame):
 
     def set_error(self, message: str = "Não foi possível abrir este áudio.") -> None:
         set_dynamic_property(self, "state", "error")
-        self._icon.setPixmap(pixmap("alert", DANGER, 19))
+        set_label_pixmap(self._icon, "alert", "danger", 19)
         self._meta.setText(message)
 
     def set_dragging(self, active: bool) -> None:

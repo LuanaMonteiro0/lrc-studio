@@ -106,6 +106,13 @@ _ICONS: dict[str, str] = {
         '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>'
         '<line x1="7" y1="7" x2="7.01" y2="7"/>'
     ),
+    "palette": (
+        '<path d="M12 3a9 9 0 1 0 0 18h1.4a2.3 2.3 0 0 0 1.9-3.7 2.3 2.3 0 0 1 1.9-3.7H19a2.8 2.8 0 0 0 2.8-2.8A7.8 7.8 0 0 0 12 3z"/>'
+        '<circle cx="7.8" cy="11.2" r="1" fill="{color}" stroke="none"/>'
+        '<circle cx="10.2" cy="7.6" r="1" fill="{color}" stroke="none"/>'
+        '<circle cx="14.4" cy="7.2" r="1" fill="{color}" stroke="none"/>'
+        '<circle cx="17.2" cy="10.4" r="1" fill="{color}" stroke="none"/>'
+    ),
 }
 
 

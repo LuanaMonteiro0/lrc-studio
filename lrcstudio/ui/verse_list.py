@@ -17,9 +17,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core import SyncSession, format_clock
-from .icons import pixmap
-from .theme import ACCENT, repolish
+from ..core import AppearanceSettings, SyncSession, format_clock
+from .theme import repolish
+from .widgets import set_label_pixmap
 
 _MARKERS = {"done": "✓", "current": "●", "pending": "○"}
 _STATES = ("pending", "current", "done")
@@ -46,6 +46,7 @@ class VerseRow(QFrame):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 9, 12, 9)
         layout.setSpacing(10)
+        self._layout = layout
 
         self._marker = QLabel("○", self)
         self._marker.setObjectName("verseMarker")
@@ -72,6 +73,20 @@ class VerseRow(QFrame):
         # Let clicks anywhere on the row reach the row itself, including labels.
         for child in (self._marker, self._time, self._text):
             child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+        self.apply_metrics(14)
+
+    def apply_metrics(self, font_size: int) -> None:
+        """Keep marker/time columns comfortable for the chosen reader font size."""
+        size = max(8, int(font_size))
+        vertical = max(9, round(size * 0.65))
+        self._layout.setContentsMargins(12, vertical, 12, vertical)
+        self._layout.setSpacing(max(10, round(size * 0.7)))
+        self._marker.setFixedWidth(max(14, size))
+        self._time.setFixedWidth(max(74, round(size * 5.2)))
+        top_pad = max(1, round(size * 0.10))
+        self._marker.setContentsMargins(0, max(2, top_pad), 0, 0)
+        self._time.setContentsMargins(0, top_pad, 0, 0)
 
     def set_state(self, state: str, time_ms: int | None = None) -> None:
         if state not in _STATES:
@@ -141,6 +156,7 @@ class VerseList(QWidget):
         self._active_index = -1
         self._selected_index: int | None = None
         self._lines: list[str] = []
+        self._reader_font_size = 14
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -179,7 +195,7 @@ class VerseList(QWidget):
         icon_holder.setObjectName("emptyIcon")
         icon_holder.setFixedSize(54, 54)
         icon_holder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon_holder.setPixmap(pixmap("music", ACCENT, 24))
+        set_label_pixmap(icon_holder, "music", "accent", 24)
         empty_layout.addWidget(icon_holder, 0, Qt.AlignmentFlag.AlignHCenter)
 
         title = QLabel("A letra ainda está vazia", empty_page)
@@ -217,6 +233,7 @@ class VerseList(QWidget):
 
         for index, text in enumerate(self._lines):
             row = VerseRow(index, text, self._content)
+            row.apply_metrics(self._reader_font_size)
             row.clicked.connect(lambda value: self.verseClicked.emit(value))
             self._rows.append(row)
             self._rows_layout.addWidget(row)
@@ -270,6 +287,11 @@ class VerseList(QWidget):
 
     def showing_empty(self) -> bool:
         return self._stack.currentWidget() is self._empty_page
+
+    def apply_appearance(self, appearance: AppearanceSettings) -> None:
+        self._reader_font_size = appearance.reader_font_size
+        for row in self._rows:
+            row.apply_metrics(self._reader_font_size)
 
     # -- internals ---------------------------------------------------------
     def _show_empty(self) -> None:

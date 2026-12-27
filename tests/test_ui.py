@@ -8,7 +8,7 @@ from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication
 
 import lrcstudio.ui.main_window as mw
-from lrcstudio.core import Library, build_synced, build_unsynced
+from lrcstudio.core import AppearanceSettings, Library, build_synced, build_unsynced
 from lrcstudio.ui.main_window import MODE_SYNCED, MODE_UNSYNCED, MainWindow
 
 pytestmark = pytest.mark.usefixtures("app")
@@ -2255,3 +2255,190 @@ def test_new_file_button_leaves_edit_mode_and_saves_as_new_file(
     assert lrc.read_text(encoding="utf-8") == original
     assert window._toast.kind() == "success"
     assert "salvo com sucesso" in window._toast.message_text()
+
+
+# ---------------------------------------------------------------------------
+# Appearance and accessibility
+# ---------------------------------------------------------------------------
+def test_appearance_settings_apply_live_and_persist(window, app, tmp_path):
+    custom = AppearanceSettings(
+        ui_font_size=20,
+        editor_font_size=26,
+        reader_font_size=32,
+        preview_font_size=21,
+        background="#000000",
+        surface="#101010",
+        field="#050505",
+        border="#444444",
+        text="#FFFFFF",
+        muted="#BBBBBB",
+        accent="#FFD43B",
+        editor_background="#010203",
+        editor_text="#FEDCBA",
+        reader_background="#070707",
+        reader_pending_text="#CCCCCC",
+        reader_current_text="#FFFF00",
+        reader_done_text="#AAFFAA",
+        reader_current_background="#112233",
+        reader_selected_background="#123456",
+        reader_accent="#FF8800",
+        reader_done_accent="#00FFCC",
+        preview_background="#040506",
+        preview_text="#ABCDEF",
+    )
+    before_icon = window._library_btn.icon().cacheKey()
+    window.apply_appearance(custom)
+    pump(app)
+
+    assert window.appearance() == custom
+    assert window._appearance_btn.text() == "Aparência"
+    sheet = app.styleSheet()
+    assert "font-size: 26px" in sheet
+    assert "font-size: 32px" in sheet
+    for color in (
+        "#010203",
+        "#FEDCBA",
+        "#070707",
+        "#112233",
+        "#123456",
+        "#FF8800",
+        "#00FFCC",
+        "#040506",
+        "#ABCDEF",
+    ):
+        assert color in sheet
+    assert app.palette().window().color().name().upper() == "#000000"
+    assert app.font().pixelSize() == 20
+    window._lyrics_edit.ensurePolished()
+    window._preview_edit.ensurePolished()
+    assert window._lyrics_edit.font().pixelSize() == 26
+    assert window._preview_edit.font().pixelSize() == 21
+    assert window._library_btn.icon().cacheKey() != before_icon
+
+    scale = 20 / 13
+    assert window._current_time.minimumWidth() == round(70 * scale)
+    assert window._current_time.maximumWidth() == round(70 * scale)
+    assert window._play_btn.minimumWidth() == round(54 * scale)
+    assert window._play_btn.maximumWidth() == round(54 * scale)
+
+    window._title_edit.setText("Teste")
+    window._lyrics_edit.setPlainText("Primeiro verso\nSegundo verso\nTerceiro verso")
+    window._mode_switch._buttons["synced"].click()
+    pump(app)
+    rows = window._verse_list.rows()
+    assert len(rows) == 3
+    assert rows[0]._time.maximumWidth() == round(32 * 5.2)
+    assert rows[0]._marker.maximumWidth() == 32
+    assert rows[0].layout().contentsMargins().top() >= 20
+
+    stored = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    assert AppearanceSettings.from_json(stored.value("appearance/settings")) == custom
+
+    # A fresh window restores the saved appearance before building its widgets.
+    second = MainWindow(player=FakePlayer(), settings=stored)
+    try:
+        second.show()
+        pump(app)
+        assert second.appearance() == custom
+        assert second._lyrics_edit.font().pixelSize() == 26
+    finally:
+        second.close()
+        pump(app)
+
+    window.apply_appearance(AppearanceSettings())
+    pump(app)
+
+
+def test_appearance_dialog_controls_previews_and_presets(window, app):
+    dialog = mw.AppearanceDialog(AppearanceSettings(), window)
+    emitted: list[AppearanceSettings] = []
+    dialog.previewRequested.connect(emitted.append)
+
+    assert [
+        dialog._tabs.tabText(index) for index in range(dialog._tabs.count())
+    ] == ["Geral", "Editor de letras", "Leitor de letras", "Prévia .lrc"]
+
+    dialog._spins["reader_font_size"].setValue(34)
+    assert dialog.appearance().reader_font_size == 34
+    assert dialog._sliders["reader_font_size"].value() == 34
+    assert emitted[-1].reader_font_size == 34
+
+    dialog._sliders["editor_font_size"].setValue(23)
+    assert dialog.appearance().editor_font_size == 23
+    assert dialog._spins["editor_font_size"].value() == 23
+
+    color_button = dialog._color_buttons["reader_accent"]
+    color_button.set_color("#12ab34", emit=True)
+    assert dialog.appearance().reader_accent == "#12AB34"
+    assert color_button.color() == "#12AB34"
+    assert emitted[-1].reader_accent == "#12AB34"
+    assert any(
+        "#12AB34" in entry["marker"].styleSheet()
+        for entry in dialog._reader_preview_rows
+    )
+
+    dialog._apply_preset("large")
+    assert dialog.appearance().ui_font_size == 20
+    assert dialog.appearance().editor_font_size == 26
+    assert dialog.appearance().reader_font_size == 32
+    assert dialog.appearance().preview_font_size == 21
+    assert dialog._spins["reader_font_size"].value() == 32
+    assert dialog._sliders["ui_font_size"].value() == 20
+    assert emitted[-1] == dialog.appearance()
+    assert any(
+        "font-size: 32px" in entry["text"].styleSheet()
+        for entry in dialog._reader_preview_rows
+    )
+    assert "font-size: 26px" in dialog._editor_sample.styleSheet()
+    assert "font-size: 21px" in dialog._preview_sample.styleSheet()
+
+    dialog._restore_btn.click()
+    assert dialog.appearance() == AppearanceSettings()
+    assert dialog._spins["ui_font_size"].value() == 13
+    assert emitted[-1] == AppearanceSettings()
+    dialog.close()
+
+
+def test_open_appearance_dialog_cancel_restores_and_apply_persists(
+    window, app, monkeypatch
+):
+    original = window.appearance()
+    seen_live: list[AppearanceSettings] = []
+
+    def cancel_exec(dialog):
+        dialog._apply_preset("light")
+        seen_live.append(window.appearance())
+        assert window.appearance().background == "#EEF2F8"
+        assert "#eef2f8" in app.styleSheet().lower()
+        dialog.reject()
+        return 0
+
+    monkeypatch.setattr(mw.AppearanceDialog, "exec", cancel_exec)
+    window._open_appearance_dialog()
+    pump(app)
+    assert seen_live and seen_live[0].background == "#EEF2F8"
+    assert window.appearance() == original
+
+    def apply_exec(dialog):
+        dialog._spins["reader_font_size"].setValue(30)
+        dialog._color_buttons["reader_current_text"].set_color("#FF00AA", emit=True)
+        assert window.appearance().reader_font_size == 30
+        dialog.accept()
+        return 0
+
+    monkeypatch.setattr(mw.AppearanceDialog, "exec", apply_exec)
+    window._open_appearance_dialog()
+    pump(app)
+    saved = window.appearance()
+    assert saved.reader_font_size == 30
+    assert saved.reader_current_text == "#FF00AA"
+    assert saved.ui_font_size == 13
+    stored = AppearanceSettings.from_json(
+        window._settings.value("appearance/settings")
+    )
+    assert stored == saved
+    assert window._toast.kind() == "success"
+    assert "Aparência atualizada" in window._toast.message_text()
+
+    window.apply_appearance(AppearanceSettings())
+    pump(app)

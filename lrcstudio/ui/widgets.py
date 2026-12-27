@@ -20,17 +20,77 @@ from PySide6.QtWidgets import (
 
 from . import theme
 from .icons import icon, pixmap
-from .theme import ACCENT, ACCENT_INK, INFO, MINT, MUTED, TEXT_SOFT, repolish
+from .theme import repolish
 
-# Default icon tint for each button variant.
-_VARIANT_ICON_COLOR = {
-    "primary": ACCENT_INK,
-    "secondary": "#E4ECFA",
-    "ghost": TEXT_SOFT,
-    "round": "#DCE5F5",
-    "toastAction": "#FFB454",
-    "toastClose": MUTED,
+# Default icon tone for each button variant.
+_VARIANT_ICON_TONE = {
+    "primary": "primary",
+    "secondary": "secondary",
+    "ghost": "ghost",
+    "round": "round",
+    "toastAction": "toastAction",
+    "toastClose": "muted",
 }
+
+
+def _apply_button_icon(button: QPushButton, palette: theme.Palette | None = None) -> None:
+    name = getattr(button, "_icon_name", None)
+    if not name:
+        return
+    colors = palette or theme.active_palette()
+    custom = getattr(button, "_icon_custom_color", None)
+    tone = getattr(button, "_icon_tone", "ghost")
+    color = custom or theme.tone_color(tone, colors)
+    base = int(getattr(button, "_icon_base_size", 16))
+    size = max(8, round(base * min(colors.ui_scale, 1.65)))
+    button.setIcon(icon(name, color, size))
+    button.setIconSize(QSize(size, size))
+
+
+def set_button_icon(
+    button: QPushButton,
+    icon_name: str,
+    tone: str = "ghost",
+    *,
+    base_size: int | None = None,
+) -> None:
+    """Attach an icon that is automatically recoloured/scaled with the theme."""
+    button._icon_name = icon_name
+    button._icon_tone = tone
+    button._icon_custom_color = None
+    if base_size is not None:
+        button._icon_base_size = base_size
+    elif not hasattr(button, "_icon_base_size"):
+        button._icon_base_size = 16
+    _apply_button_icon(button)
+
+
+def refresh_icons(root: QWidget, palette: theme.Palette | None = None) -> None:
+    colors = palette or theme.active_palette()
+    for button in root.findChildren(QPushButton):
+        if getattr(button, "_icon_name", None):
+            _apply_button_icon(button, colors)
+
+
+def set_label_pixmap(label: QLabel, name: str, tone: str, size: int) -> None:
+    """Attach a small SVG pixmap that follows the active palette."""
+    label._pixmap_name = name
+    label._pixmap_tone = tone
+    label._pixmap_base_size = size
+    label.setPixmap(
+        pixmap(name, theme.tone_color(tone), size)
+    )
+
+
+def refresh_pixmaps(root: QWidget, palette: theme.Palette | None = None) -> None:
+    colors = palette or theme.active_palette()
+    for label in root.findChildren(QLabel):
+        name = getattr(label, "_pixmap_name", None)
+        if not name:
+            continue
+        tone = getattr(label, "_pixmap_tone", "accent")
+        size = int(getattr(label, "_pixmap_base_size", 18))
+        label.setPixmap(pixmap(name, theme.tone_color(tone, colors), size))
 
 
 def make_button(
@@ -39,6 +99,7 @@ def make_button(
     icon_name: str | None = None,
     *,
     icon_color: str | None = None,
+    icon_tone: str | None = None,
     icon_size: int = 16,
     compact: bool = False,
     parent: QWidget | None = None,
@@ -48,9 +109,12 @@ def make_button(
     if compact:
         button.setProperty("compact", True)
     if icon_name:
-        tint = icon_color or _VARIANT_ICON_COLOR.get(variant, TEXT_SOFT)
-        button.setIcon(icon(icon_name, tint, icon_size))
-        button.setIconSize(QSize(icon_size, icon_size))
+        tone = icon_tone or _VARIANT_ICON_TONE.get(variant, "ghost")
+        button._icon_name = icon_name
+        button._icon_tone = tone
+        button._icon_custom_color = icon_color
+        button._icon_base_size = icon_size
+        _apply_button_icon(button)
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     return button
 
@@ -175,13 +239,22 @@ class ToggleSwitch(QAbstractButton):
         track = QRectF(0.75, 0.75, width - 1.5, height - 1.5)
         checked = self.isChecked()
         enabled = self.isEnabled()
+        colors = theme.active_palette()
 
         if checked:
-            track_color = QColor(ACCENT if enabled else "#6E5B3D")
-            border_color = QColor(ACCENT if enabled else "#6E5B3D")
+            active_color = (
+                colors.accent
+                if enabled
+                else theme.mix_color(colors.accent, colors.surface, 0.55)
+            )
+            track_color = QColor(active_color)
+            border_color = QColor(active_color)
         else:
-            track_color = QColor("#243652" if self._hovered else "#17243A")
-            border_color = QColor("#3A537D" if self._hovered else "#2A3E5E")
+            off_color = colors.control_hover if self._hovered else colors.control_bg
+            track_color = QColor(off_color)
+            border_color = QColor(
+                theme.mix_color(colors.control_border, colors.accent, 0.28 if self._hovered else 0.0)
+            )
 
         painter.setPen(QPen(border_color, 1.2))
         painter.setBrush(track_color)
@@ -190,12 +263,13 @@ class ToggleSwitch(QAbstractButton):
         knob = height - 7.0
         knob_x = width - knob - 3.5 if checked else 3.5
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(ACCENT_INK if checked else "#D8E2F5"))
+        knob_color = colors.accent_ink if checked else colors.icon_secondary
+        painter.setBrush(QColor(knob_color))
         painter.drawEllipse(QRectF(knob_x, 3.5, knob, knob))
 
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor("#FFF4E0"), 1.0))
+            painter.setPen(QPen(QColor(theme.mix_color(colors.text, "#FFFFFF", 0.35)), 1.0))
             painter.drawRoundedRect(
                 QRectF(1.75, 1.75, width - 3.5, height - 3.5),
                 radius - 1.0,
@@ -350,7 +424,7 @@ class Toast(QFrame):
         self._action.clicked.connect(self._run_action)
         layout.addWidget(self._action, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self._close = make_button("", "toastClose", "x", icon_color=theme.MUTED, icon_size=12, parent=self)
+        self._close = make_button("", "toastClose", "x", icon_tone="muted", icon_size=12, parent=self)
         self._close.setFixedSize(26, 26)
         self._close.setIconSize(QSize(12, 12))
         self._close.setToolTip("Fechar aviso")
@@ -379,10 +453,11 @@ class Toast(QFrame):
         action: Callable[[], None] | None = None,
         timeout_ms: int = 6000,
     ) -> None:
+        colors = theme.active_palette()
         styles = {
-            "success": ("check", MINT),
-            "error": ("alert", "#FF9A9A"),
-            "info": ("info", INFO),
+            "success": ("check", colors.success),
+            "error": ("alert", colors.danger_text),
+            "info": ("info", colors.info),
         }
         icon_name, color = styles.get(kind, styles["info"])
         self._icon.setPixmap(pixmap(icon_name, color, 18))

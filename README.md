@@ -5,6 +5,7 @@ Aplicativo desktop **local e offline** para criar arquivos `.lrc` (letras sincro
 - **Sem sincronia:** informe o título e a letra; o app monta `[ti:Título]` + as linhas da letra.
 - **Sincronizado:** informe o título e a letra, carregue um áudio e marque cada troca de verso enquanto a música toca dentro do próprio app.
 - **Biblioteca e edição:** guarda os `.lrc` salvos, vincula áudios e permite reabrir um arquivo existente no Estúdio para editar a letra, adicionar sincronização ou ajustar apenas um trecho sem perder as marcações restantes.
+- **Aparência e acessibilidade:** tamanhos de fonte e cores configuráveis para interface/menus, editor de letras, leitor de versos e prévia `.lrc`, com presets prontos (incluindo **Letras grandes (4K)**) e aplicação ao vivo.
 
 Tudo roda no seu computador: nenhum dado é enviado para a internet. Arquivos novos só são gravados no destino escolhido no diálogo de salvar; ao editar um arquivo pela Biblioteca, apenas aquele próprio arquivo é atualizado ao clicar em **Salvar alterações**.
 
@@ -146,6 +147,18 @@ Na Biblioteca, selecione um arquivo e clique em **Editar no Estúdio**. O botão
 - **Alterar letra ou áudio:** durante a edição, mudar o texto dos versos ou trocar o áudio não apaga as marcações existentes; elas continuam alinhadas aos versos. Se você acrescentar versos novos, só eles ficam pendentes para marcar. Se apagar versos marcados, as marcações correspondentes a eles são removidas.
 - **Metadados preservados:** tags extras do arquivo original (como `[ar:Artista]` e `[al:Álbum]`) e a duração `[length]` são mantidas ao salvar a edição, mesmo que você ainda não tenha vinculado um áudio. Ao vincular um áudio, a duração passa a ser a do áudio carregado.
 
+### Aparência e acessibilidade (incluindo monitores 4K)
+
+O botão **Aparência** no cabeçalho (disponível tanto no Estúdio quanto na Biblioteca) abre o painel de personalização visual. As mudanças aparecem na hora, com prévia dentro do próprio painel; **Aplicar** salva as preferências e **Cancelar** desfaz o que foi alterado nessa janela.
+
+- **Geral:** presets `Padrão escuro`, `Letras grandes (4K)`, `Alto contraste` e `Tema claro`; tamanho da fonte da interface e menus; cores do fundo da janela, cartões e abas, campos e menus suspensos, bordas, texto principal, texto secundário e cor de destaque (botões, foco e seleção).
+- **Editor de letras:** tamanho da fonte e cores de fundo e do texto do campo onde a letra é digitada.
+- **Leitor de letras:** tamanho da fonte dos versos e cores separadas para letra ainda não marcada, letra do verso atual, letra já marcada, fundo do leitor, fundo do verso atual, fundo do verso selecionado, destaque do verso atual/seleção e destaque dos versos marcados (tempo e ✓).
+- **Prévia `.lrc`:** tamanho da fonte, fundo e cor do texto da prévia do arquivo.
+- **Restaurar padrão:** volta às cores e aos tamanhos originais.
+
+Os tamanhos vão de 10 a 30 px (interface e menus), 10 a 44 px (editor), 10 a 48 px (leitor) e 10 a 36 px (prévia). O preset **Letras grandes (4K)** já aumenta todos de uma vez; os controles do player e do leitor (tempo, velocidade, botões, colunas de tempo/ícone e espaçamento dos versos) crescem junto para evitar cortes e melhorar a leitura em monitores de alta resolução. As preferências ficam guardadas localmente nas configurações do usuário (`QSettings`) e são restauradas na próxima abertura do app.
+
 ### Atalhos do modo sincronizado
 
 Os atalhos valem quando o foco **não** está em um campo de texto:
@@ -173,7 +186,7 @@ Os atalhos valem quando o foco **não** está em um campo de texto:
 
 ## Testes
 
-O projeto tem 145 testes automatizados (núcleo, gravação de arquivos, Biblioteca, edição de `.lrc` e interface com player simulado):
+O projeto tem 153 testes automatizados (núcleo, gravação de arquivos, Biblioteca, edição de `.lrc`, aparência personalizada e interface com player simulado):
 
 ```powershell
 cd lrc-studio
@@ -222,17 +235,19 @@ lrc-studio/
 │  │  ├─ lrc.py           # formatação dos arquivos com/sem sincronia
 │  │  ├─ sync.py          # sessão de marcação (marcar, desfazer, ordem)
 │  │  ├─ library.py       # parsing do .lrc, tags e Biblioteca em JSON
+│  │  ├─ appearance.py    # preferências de aparência, validação e presets
 │  │  └─ files.py         # gravação atômica em UTF-8
 │  └─ ui/                 # interface PySide6
 │     ├─ main_window.py   # janela principal, atalhos, salvar, arrastar/soltar
 │     ├─ library_page.py  # tela da Biblioteca (lista, filtros, tags, prévia)
 │     ├─ audio.py         # AudioPlayer sobre QMediaPlayer
 │     ├─ audio_card.py    # cartão de seleção do áudio
+│     ├─ appearance_dialog.py # painel de fontes, cores, presets e prévia ao vivo
 │     ├─ verse_list.py    # lista de versos (pendente/atual/marcado)
-│     ├─ widgets.py       # botões, seletor de modo, slider, toast
+│     ├─ widgets.py       # botões, seletor de modo, slider, toast e ícones dinâmicos
 │     ├─ icons.py         # ícones SVG desenhados em tempo de execução
 │     ├─ logo.py          # logotipo pintado com QPainter
-│     └─ theme.py         # paleta escura e folha de estilo
+│     └─ theme.py         # tema dinâmico: paleta, fontes e folha de estilo
 ├─ tests/                 # testes com pytest
 ├─ scripts/
 │  ├─ make_icon.py        # gera assets/icon.ico e assets/icon.png
@@ -255,5 +270,5 @@ lrc-studio/
 
 - Interface e mensagens em português do Brasil.
 - O app não acessa a rede e não envia telemetria.
-- Preferências (últimas pastas) e a lista da Biblioteca ficam no `QSettings` do usuário.
+- Preferências (últimas pastas), a lista da Biblioteca e a aparência personalizada ficam no `QSettings` do usuário.
 - Este projeto é independente e não interfere no `ImageBox` nem em outros projetos no computador.

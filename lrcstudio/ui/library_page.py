@@ -32,10 +32,15 @@ from ..core import (
     inspect_lrc,
     parse_tags,
 )
+from . import theme
 from .audio import SUPPORTED_AUDIO_EXTENSIONS
-from .icons import icon, pixmap
-from .theme import ACCENT, MUTED, repolish
-from .widgets import ElidedLabel, make_button, set_dynamic_property
+from .icons import icon
+from .widgets import (
+    ElidedLabel,
+    make_button,
+    set_dynamic_property,
+    set_label_pixmap,
+)
 
 
 def _fold(text: str) -> str:
@@ -96,7 +101,7 @@ class LibraryRow(QFrame):
         icon_holder.setObjectName("libraryRowIcon")
         icon_holder.setFixedSize(32, 32)
         icon_holder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon_holder.setPixmap(pixmap("file", ACCENT, 16))
+        set_label_pixmap(icon_holder, "file", "accent", 16)
         layout.addWidget(icon_holder, 0, Qt.AlignmentFlag.AlignVCenter)
 
         text_column = QVBoxLayout()
@@ -141,7 +146,7 @@ class LibraryRow(QFrame):
             "",
             "ghost",
             "trash",
-            icon_color=MUTED,
+            icon_tone="muted",
             icon_size=14,
             compact=True,
             parent=self,
@@ -250,8 +255,9 @@ class LibraryPage(QWidget):
         self._search.setPlaceholderText("Buscar por título, arquivo, áudio, tag ou letra…")
         self._search.setClearButtonEnabled(True)
         self._search.setAccessibleName("Buscar na biblioteca")
-        self._search.addAction(
-            icon("search", MUTED, 15), QLineEdit.ActionPosition.LeadingPosition
+        self._search_action = self._search.addAction(
+            icon("search", theme.tone_color("muted"), 15),
+            QLineEdit.ActionPosition.LeadingPosition,
         )
         layout.addWidget(self._search)
         layout.addSpacing(10)
@@ -327,7 +333,7 @@ class LibraryPage(QWidget):
         empty_icon.setObjectName("emptyIcon")
         empty_icon.setFixedSize(54, 54)
         empty_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        empty_icon.setPixmap(pixmap("library", ACCENT, 24))
+        set_label_pixmap(empty_icon, "library", "accent", 24)
         empty_layout.addWidget(empty_icon, 0, Qt.AlignmentFlag.AlignHCenter)
 
         empty_title = QLabel("Sua biblioteca está vazia", empty_page)
@@ -368,7 +374,7 @@ class LibraryPage(QWidget):
         no_results_icon.setObjectName("emptyIcon")
         no_results_icon.setFixedSize(54, 54)
         no_results_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        no_results_icon.setPixmap(pixmap("search", ACCENT, 24))
+        set_label_pixmap(no_results_icon, "search", "accent", 24)
         no_results_layout.addWidget(no_results_icon, 0, Qt.AlignmentFlag.AlignHCenter)
 
         no_results_title = QLabel("Nenhum .lrc encontrado", no_results)
@@ -424,7 +430,7 @@ class LibraryPage(QWidget):
         placeholder_icon.setObjectName("emptyIcon")
         placeholder_icon.setFixedSize(54, 54)
         placeholder_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        placeholder_icon.setPixmap(pixmap("file", ACCENT, 24))
+        set_label_pixmap(placeholder_icon, "file", "accent", 24)
         placeholder_layout.addWidget(
             placeholder_icon, 0, Qt.AlignmentFlag.AlignHCenter
         )
@@ -479,7 +485,7 @@ class LibraryPage(QWidget):
         pill_icon = QLabel(pill)
         pill_icon.setFixedSize(16, 16)
         pill_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        pill_icon.setPixmap(pixmap("file", ACCENT, 14))
+        set_label_pixmap(pill_icon, "file", "accent", 14)
         pill_layout.addWidget(pill_icon)
         self._preview_filename = QLabel(pill)
         self._preview_filename.setObjectName("fileNameText")
@@ -553,8 +559,9 @@ class LibraryPage(QWidget):
         self._tags_edit.setPlaceholderText("Ex.: forró, 90s, favorita")
         self._tags_edit.setClearButtonEnabled(True)
         self._tags_edit.setAccessibleName("Tags do arquivo")
-        self._tags_edit.addAction(
-            icon("tag", MUTED, 14), QLineEdit.ActionPosition.LeadingPosition
+        self._tags_action = self._tags_edit.addAction(
+            icon("tag", theme.tone_color("muted"), 14),
+            QLineEdit.ActionPosition.LeadingPosition,
         )
         tags_row.addWidget(self._tags_edit, 1)
         self._tags_apply_btn = make_button(
@@ -635,6 +642,12 @@ class LibraryPage(QWidget):
 
     def edit_button(self):
         return self._edit_btn
+
+    def apply_appearance(self, palette: theme.Palette | None = None) -> None:
+        colors = palette or theme.active_palette()
+        muted = theme.tone_color("muted", colors)
+        self._search_action.setIcon(icon("search", muted, 15))
+        self._tags_action.setIcon(icon("tag", muted, 14))
 
     def selected_path(self) -> str:
         return self._selected_path
